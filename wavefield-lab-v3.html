@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>WAVEFIELD — Experiment Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:wght@400;700&family=Rajdhani:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ─────────────────────────────── RESET & TOKENS ─────────────────────────────── */
+*,::before,::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#020509; --surface:#030810; --panel:rgba(3,8,20,0.97);
+  --glass:rgba(255,255,255,0.035); --gb:rgba(255,255,255,0.07);
+  --border:rgba(255,255,255,0.06);
+  --blue:#00d4ff; --cyan:#00fff0; --purple:#9b5cff; --gold:#ffd000;
+  --green:#00ff88; --red:#ff4757;
+  --text:rgba(255,255,255,0.88); --dim:rgba(255,255,255,0.38);
+  --faint:rgba(255,255,255,0.14);
+  --lw:clamp(240px,22vw,290px); --rw:clamp(230px,20vw,260px);
+  --hh:48px; --th:42px;
+  --r6:6px; --r10:10px; --r14:14px; --r20:20px;
+  --fs-xs:clamp(0.52rem,1.2vw,0.6rem);
+  --fs-sm:clamp(0.62rem,1.4vw,0.72rem);
+  --fs-md:clamp(0.75rem,1.6vw,0.88rem);
+}
+
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;
+  -webkit-font-smoothing:antialiased;cursor:none}
+
+/* ─────────────────────────────── CUSTOM CURSOR ─────────────────────────────── */
+#csr{position:fixed;width:9px;height:9px;border-radius:50%;pointer-events:none;
+  z-index:9999;transform:translate(-50%,-50%);transition:background .2s,box-shadow .2s,transform .1s;
+  background:var(--blue);box-shadow:0 0 10px var(--blue)}
+#csr-ring{position:fixed;width:28px;height:28px;border-radius:50%;pointer-events:none;z-index:9998;
+  transform:translate(-50%,-50%);border:1px solid rgba(0,212,255,.45);transition:all .11s ease}
+@media(pointer:coarse){#csr,#csr-ring{display:none}body{cursor:auto}}
+
+/* ─────────────────────────────── LAYOUT ─────────────────────────────── */
+#wrap{display:grid;grid-template-rows:var(--hh) 1fr;height:100vh;overflow:hidden}
+#hdr{display:flex;align-items:center;justify-content:space-between;padding:0 clamp(.8rem,2vw,1.4rem);
+  background:var(--surface);border-bottom:1px solid rgba(0,212,255,.07);z-index:100;gap:.5rem}
+#body{display:flex;flex:1;overflow:hidden;position:relative}
+
+/* ─────────────────────────────── HEADER ─────────────────────────────── */
+.logo{font-family:'Orbitron',sans-serif;font-size:clamp(.75rem,1.8vw,.95rem);font-weight:900;
+  letter-spacing:3px;background:linear-gradient(135deg,var(--blue),var(--cyan));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;white-space:nowrap}
+.logo em{font-style:normal;font-size:.58em;display:block;margin-top:-2px;
+  -webkit-text-fill-color:rgba(255,255,255,.25);letter-spacing:2px;font-weight:400}
+.hdr-actions{display:flex;align-items:center;gap:.35rem;flex-wrap:nowrap}
+.hbtn{display:flex;align-items:center;gap:.3rem;padding:5px 11px;border-radius:var(--r20);
+  border:1px solid var(--gb);background:transparent;color:var(--dim);
+  font-family:'Space Mono',monospace;font-size:var(--fs-xs);letter-spacing:.8px;
+  cursor:pointer;transition:all .18s;white-space:nowrap;text-transform:uppercase}
+.hbtn:hover{border-color:rgba(0,212,255,.35);color:var(--blue);background:rgba(0,212,255,.07)}
+.hbtn.on{border-color:rgba(0,212,255,.45);color:var(--blue);background:rgba(0,212,255,.1)}
+.hbtn.red:hover{border-color:rgba(255,71,87,.4);color:var(--red);background:rgba(255,71,87,.07)}
+.hbtn.slow.on{border-color:rgba(0,255,136,.4);color:var(--green);background:rgba(0,255,136,.08)}
+.hdr-sep{width:1px;height:22px;background:var(--border);flex-shrink:0}
+.hdr-fps{font-family:'Space Mono',monospace;font-size:var(--fs-xs);color:var(--faint);letter-spacing:1px}
+.pulse-dot{width:6px;height:6px;border-radius:50%;background:var(--blue);
+  box-shadow:0 0 7px var(--blue);animation:dot-pulse 2s ease-in-out infinite}
+@keyframes dot-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+
+/* hide secondary header items on small screens */
+@media(max-width:640px){.hbtn.hide-sm{display:none}.hdr-sep.hide-sm{display:none}}
+
+/* ─────────────────────────────── PANELS ─────────────────────────────── */
+#left-panel,#right-panel{
+  height:100%;overflow-y:auto;overflow-x:hidden;background:var(--panel);
+  flex-shrink:0;transition:transform .3s ease,opacity .3s ease;
+}
+#left-panel{width:var(--lw);border-right:1px solid rgba(0,212,255,.07)}
+#right-panel{width:var(--rw);border-left:1px solid rgba(155,92,255,.07)}
+.panel-scroll::-webkit-scrollbar{width:2px}
+.panel-scroll::-webkit-scrollbar-thumb{background:rgba(0,212,255,.18);border-radius:2px}
+#left-panel::-webkit-scrollbar{width:2px}
+#left-panel::-webkit-scrollbar-thumb{background:rgba(0,212,255,.18);border-radius:2px}
+#right-panel::-webkit-scrollbar{width:2px}
+#right-panel::-webkit-scrollbar-thumb{background:rgba(155,92,255,.18);border-radius:2px}
+
+/* Mobile drawer behaviour */
+@media(max-width:900px){
+  #left-panel,#right-panel{
+    position:absolute;top:0;height:100%;z-index:80;transform:translateX(-110%);
+  }
+  #left-panel.open{transform:translateX(0)}
+  #right-panel{left:auto;right:0;transform:translateX(110%)}
+  #right-panel.open{transform:translateX(0)}
+  #canvas-area{width:100%!important}
+  .drawer-overlay{display:block!important}
+}
+.drawer-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:70;backdrop-filter:blur(2px)}
+
+/* ─────────────────────────────── CANVAS AREA ─────────────────────────────── */
+#canvas-area{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative}
+#toolbar{height:var(--th);display:flex;align-items:center;gap:.3rem;padding:0 .8rem;
+  background:rgba(2,6,16,.92);border-bottom:1px solid rgba(0,212,255,.05);flex-shrink:0;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+#toolbar::-webkit-scrollbar{display:none}
+.tsep{width:1px;height:22px;background:var(--border);flex-shrink:0;margin:0 .15rem}
+.tbtn{width:34px;height:34px;border-radius:var(--r6);border:1px solid var(--gb);background:transparent;
+  color:var(--dim);font-size:.82rem;cursor:pointer;transition:all .18s;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;position:relative}
+.tbtn:hover{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.13);color:var(--text)}
+.tbtn.on{background:rgba(0,212,255,.11);border-color:rgba(0,212,255,.5);color:var(--blue);box-shadow:0 0 9px rgba(0,212,255,.18)}
+.tbtn.on.lt{background:rgba(155,92,255,.11);border-color:rgba(155,92,255,.5);color:var(--purple);box-shadow:0 0 9px rgba(155,92,255,.18)}
+.tbtn.on.wl{background:rgba(255,208,0,.09);border-color:rgba(255,208,0,.5);color:var(--gold)}
+.tbtn.on.er{background:rgba(255,71,87,.09);border-color:rgba(255,71,87,.5);color:var(--red)}
+.tool-info{font-family:'Space Mono',monospace;font-size:var(--fs-xs);color:var(--faint);
+  letter-spacing:.8px;margin-left:.4rem;white-space:nowrap}
+
+/* Canvas container */
+#cc{flex:1;position:relative;overflow:hidden}
+#mc,#pc{position:absolute;inset:0;display:block;width:100%;height:100%}
+#mc{z-index:1}
+#pc{z-index:2;pointer-events:none}
+
+/* HUD */
+#hud{position:absolute;top:.7rem;right:.7rem;z-index:10;display:flex;flex-direction:column;gap:.3rem;pointer-events:none}
+.hud-row{background:rgba(2,5,12,.78);border:1px solid var(--border);border-radius:var(--r6);
+  padding:2px 7px;font-family:'Space Mono',monospace;font-size:var(--fs-xs);color:var(--faint);
+  letter-spacing:.8px;display:flex;gap:.4rem;align-items:center}
+.hud-row b{color:var(--blue);font-weight:700}
+
+/* Mobile FAB */
+#fab{display:none;position:fixed;bottom:1rem;right:1rem;z-index:90;gap:.5rem;flex-direction:column;align-items:flex-end}
+@media(max-width:900px){#fab{display:flex}}
+.fab-btn{width:44px;height:44px;border-radius:50%;border:1px solid var(--gb);background:rgba(3,8,20,.95);
+  color:var(--dim);font-size:1.1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 4px 20px rgba(0,0,0,.5);transition:all .2s;touch-action:manipulation}
+.fab-btn.snd{border-color:rgba(0,212,255,.4);color:var(--blue);background:rgba(0,212,255,.1)}
+.fab-btn.lgt{border-color:rgba(155,92,255,.4);color:var(--purple);background:rgba(155,92,255,.1)}
+
+/* ─────────────────────────────── PANEL SECTIONS ─────────────────────────────── */
+.ps{border-bottom:1px solid rgba(255,255,255,.04)}
+.ps-hdr{display:flex;align-items:center;justify-content:space-between;padding:.65rem 1rem;
+  cursor:pointer;font-family:'Space Mono',monospace;font-size:var(--fs-xs);letter-spacing:1.5px;
+  text-transform:uppercase;color:var(--dim);transition:background .15s,color .15s;user-select:none}
+.ps-hdr:hover{background:rgba(255,255,255,.02)}
+.ps-hdr.open{color:var(--blue)}
+.ps-hdr .ch{font-size:.65rem;opacity:.4;transition:transform .2s}
+.ps-hdr.open .ch{transform:rotate(90deg);opacity:.8}
+.ps-hdr .cnt{background:rgba(0,212,255,.14);color:var(--blue);border:1px solid rgba(0,212,255,.28);
+  border-radius:8px;padding:1px 6px;font-size:.5rem;letter-spacing:.8px}
+.ps-body{overflow:hidden;transition:max-height .28s ease}
+.ps-body.shut{max-height:0!important;overflow:hidden}
+.ps-inner{padding:.6rem .9rem .9rem}
+
+/* ─────────────────────────────── FORM CONTROLS ─────────────────────────────── */
+.cr{margin-bottom:.65rem}
+.cl{display:flex;justify-content:space-between;margin-bottom:.35rem;
+  font-family:'Space Mono',monospace;font-size:var(--fs-xs);letter-spacing:.8px;color:var(--dim)}
+.cl span:last-child{font-weight:700;color:var(--text)}
+input[type=range]{-webkit-appearance:none;width:100%;height:3px;outline:none;
+  background:linear-gradient(to right,var(--rc,var(--blue)) var(--pct,0%),rgba(255,255,255,.07) var(--pct,0%));
+  border-radius:2px;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;
+  border-radius:50%;background:var(--rc,var(--blue));border:2px solid rgba(255,255,255,.75);
+  cursor:pointer;box-shadow:0 0 5px var(--rc,var(--blue));transition:transform .13s}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.35)}
+input[type=range].s{--rc:var(--blue)}
+input[type=range].l{--rc:var(--purple)}
+input[type=range].g{--rc:var(--green)}
+
+.seg{display:flex;gap:3px}
+.seg-btn{flex:1;padding:5px 2px;border-radius:var(--r6);border:1px solid var(--gb);background:transparent;
+  color:var(--dim);font-family:'Space Mono',monospace;font-size:.52rem;cursor:pointer;
+  transition:all .18s;text-align:center;letter-spacing:.4px;touch-action:manipulation}
+.seg-btn.on{background:rgba(0,212,255,.12);border-color:rgba(0,212,255,.5);color:var(--blue)}
+.seg-btn.on.lp{background:rgba(155,92,255,.12);border-color:rgba(155,92,255,.5);color:var(--purple)}
+
+.tgl-row{display:flex;align-items:center;justify-content:space-between;padding:5px 0}
+.tgl-lbl{font-family:'Space Mono',monospace;font-size:var(--fs-xs);color:var(--dim);letter-spacing:.8px}
+.sw{position:relative;width:34px;height:18px;cursor:pointer;flex-shrink:0}
+.sw input{display:none}
+.sw-tr{position:absolute;inset:0;border-radius:9px;background:rgba(255,255,255,.07);
+  border:1px solid var(--gb);transition:all .22s}
+.sw-th{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;
+  background:rgba(255,255,255,.3);transition:all .22s}
+.sw input:checked~.sw-tr{background:rgba(0,212,255,.17);border-color:rgba(0,212,255,.45)}
+.sw input:checked~.sw-th{left:18px;background:var(--blue);box-shadow:0 0 5px var(--blue)}
+
+/* ─────────────────────────────── SOURCE CARDS ─────────────────────────────── */
+.src-card{margin:.45rem .7rem;background:rgba(255,255,255,.025);
+  border:1px solid var(--border);border-radius:var(--r10);overflow:hidden;transition:border-color .2s}
+.src-card.sel-s{border-color:rgba(0,212,255,.4);box-shadow:0 0 10px rgba(0,212,255,.07)}
+.src-card.sel-l{border-color:rgba(155,92,255,.4);box-shadow:0 0 10px rgba(155,92,255,.07)}
+.src-hdr{display:flex;align-items:center;gap:.4rem;padding:.5rem .65rem;cursor:pointer;user-select:none}
+.src-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;transition:box-shadow .2s}
+.src-label{font-family:'Space Mono',monospace;font-size:.55rem;letter-spacing:.8px;flex:1}
+.src-freq{font-family:'Orbitron',monospace;font-size:.6rem;font-weight:700;opacity:.9}
+.src-act{display:flex;gap:3px}
+.sa-btn{width:18px;height:18px;border-radius:4px;border:1px solid var(--gb);background:transparent;
+  color:var(--dim);cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:.65rem;transition:all .14s;touch-action:manipulation}
+.sa-btn:hover{background:rgba(255,255,255,.07);color:var(--text)}
+.sa-btn.muted{color:rgba(255,71,87,.7);border-color:rgba(255,71,87,.3)}
+.src-body{border-top:1px solid var(--border);padding:.6rem .65rem;display:none}
+.src-body.open{display:block}
+.wl-swatch{height:15px;border-radius:4px;margin:.4rem 0;transition:background .12s}
+
+/* ─────────────────────────────── ADD TOOLS BAR ─────────────────────────────── */
+.tool-bar{display:flex;gap:.4rem;padding:.6rem .7rem;flex-wrap:wrap}
+.tool-bar-btn{flex:1;min-width:60px;padding:7px 4px;border-radius:var(--r10);
+  border:1px solid var(--gb);background:transparent;color:var(--dim);
+  font-family:'Space Mono',monospace;font-size:.52rem;cursor:pointer;
+  transition:all .18s;text-align:center;letter-spacing:.4px;touch-action:manipulation}
+.tool-bar-btn:hover,.tool-bar-btn.on{transform:translateY(-1px)}
+.tool-bar-btn.s:hover,.tool-bar-btn.s.on{border-color:rgba(0,212,255,.4);color:var(--blue);background:rgba(0,212,255,.08)}
+.tool-bar-btn.l:hover,.tool-bar-btn.l.on{border-color:rgba(155,92,255,.4);color:var(--purple);background:rgba(155,92,255,.08)}
+.tool-bar-btn.w:hover,.tool-bar-btn.w.on{border-color:rgba(255,208,0,.4);color:var(--gold);background:rgba(255,208,0,.08)}
+.tool-bar-btn.p:hover,.tool-bar-btn.p.on{border-color:rgba(155,92,255,.35);color:rgba(155,92,255,.8);background:rgba(155,92,255,.06)}
+.tool-bar-btn.o:hover,.tool-bar-btn.o.on{border-color:rgba(255,208,0,.35);color:rgba(255,208,0,.8);background:rgba(255,208,0,.06)}
+.tool-bar-btn.e:hover,.tool-bar-btn.e.on{border-color:rgba(255,71,87,.35);color:var(--red);background:rgba(255,71,87,.06)}
+
+/* ─────────────────────────────── ENV BUTTONS ─────────────────────────────── */
+.env-seg{display:flex;gap:3px;margin-bottom:.5rem}
+.env-btn{flex:1;padding:6px 3px;border-radius:var(--r6);border:1px solid var(--gb);background:transparent;
+  color:var(--dim);font-family:'Space Mono',monospace;font-size:.52rem;cursor:pointer;
+  transition:all .18s;text-align:center;touch-action:manipulation}
+.env-btn.on{background:rgba(0,212,255,.1);border-color:rgba(0,212,255,.4);color:var(--blue)}
+
+/* ─────────────────────────────── RIGHT PANEL / DATA ─────────────────────────────── */
+.dp{padding:.85rem;border-bottom:1px solid rgba(255,255,255,.03)}
+.dp-t{font-family:'Space Mono',monospace;font-size:var(--fs-xs);letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--faint);margin-bottom:.7rem;display:flex;align-items:center;gap:.5rem}
+.dp-t::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.04)}
+.dr{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.32rem}
+.dk{font-size:var(--fs-sm);color:var(--dim)}
+.dv{font-family:'Orbitron',monospace;font-size:var(--fs-sm);font-weight:700;color:var(--blue)}
+.dv.p{color:var(--purple)}.dv.g{color:var(--green)}.dv.go{color:var(--gold)}
+
+/* Oscilloscope */
+#scope-c{display:block;width:100%;height:60px;border-radius:var(--r6);
+  border:1px solid rgba(0,212,255,.1);background:rgba(0,0,0,.3)}
+
+/* Interference bar */
+.if-bar{height:8px;border-radius:4px;background:rgba(255,255,255,.05);overflow:hidden;margin-top:.45rem}
+.if-fill{height:100%;border-radius:4px;transition:width .25s,background .25s}
+
+/* Spectrum mini */
+.spec-mini{height:20px;border-radius:5px;overflow:hidden;position:relative;margin:.4rem 0;
+  background:linear-gradient(to right,#9400d3,#4b0082,#0000ff,#00bfff,#00ff80,#ffff00,#ff8000,#ff0000)}
+.spec-cur{position:absolute;top:-2px;bottom:-2px;width:2px;background:rgba(255,255,255,.9);
+  border-radius:2px;box-shadow:0 0 5px #fff;transition:left .12s}
+
+/* Formula box */
+.fx{background:rgba(0,0,0,.28);border-radius:var(--r6);padding:.65rem;
+  border:1px solid rgba(155,92,255,.1);font-family:'Space Mono',monospace;
+  font-size:.65rem;color:rgba(155,92,255,.8);text-align:center;line-height:1.9;margin-bottom:.4rem}
+
+/* Selection card */
+.no-sel{color:var(--faint);font-size:var(--fs-sm);text-align:center;padding:.8rem 0;
+  line-height:1.9;font-style:italic}
+.sel-badge{display:inline-block;padding:2px 8px;border-radius:10px;font-family:'Space Mono',monospace;
+  font-size:.52rem;letter-spacing:.8px}
+.sb-s{background:rgba(0,212,255,.1);color:var(--blue);border:1px solid rgba(0,212,255,.28)}
+.sb-l{background:rgba(155,92,255,.1);color:var(--purple);border:1px solid rgba(155,92,255,.28)}
+
+/* ─────────────────────────────── TOOLTIP ─────────────────────────────── */
+[data-tip]{position:relative}
+[data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;
+  transform:translateX(-50%);background:rgba(3,8,20,.96);border:1px solid var(--border);border-radius:var(--r6);
+  padding:4px 10px;font-family:'Space Mono',monospace;font-size:.52rem;color:var(--text);
+  white-space:nowrap;pointer-events:none;z-index:200;letter-spacing:.5px}
+@media(max-width:900px){[data-tip]:hover::after{display:none}}
+
+/* ─────────────────────────────── TOAST ─────────────────────────────── */
+#toast{position:fixed;bottom:clamp(1rem,3vw,1.5rem);left:50%;
+  transform:translateX(-50%) translateY(8px);background:rgba(3,8,20,.96);
+  border:1px solid rgba(0,212,255,.3);border-radius:var(--r14);
+  padding:.55rem 1.3rem;font-family:'Space Mono',monospace;font-size:var(--fs-xs);
+  color:var(--blue);letter-spacing:.8px;z-index:999;
+  opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ─────────────────────────────── SECTION LABEL ─────────────────────────────── */
+.ps-sub{font-family:'Space Mono',monospace;font-size:.52rem;color:var(--faint);
+  letter-spacing:1px;text-transform:uppercase;margin-bottom:.4rem}
+</style>
+</head>
+<body>
+<div id="csr"></div><div id="csr-ring"></div>
+<div id="toast"></div>
+<div class="drawer-overlay" id="overlay" onclick="closeDrawers()"></div>
+
+<div id="wrap">
+<!-- ═══ HEADER ═══ -->
+<header id="hdr">
+  <div class="logo">WAVEFIELD<em>Experiment Lab</em></div>
+  <div class="hdr-actions">
+    <button class="hbtn" id="hbtn-lp" onclick="toggleDrawer('left')" data-tip="Control Panel" style="display:none">☰</button>
+    <button class="hbtn on" id="hbtn-audio" onclick="toggleAudio()" data-tip="Toggle Audio">♪ Audio</button>
+    <button class="hbtn hide-sm" id="hbtn-slow" onclick="toggleSlowMo()" data-tip="Slow Motion">⏱ Slow Mo</button>
+    <div class="hdr-sep hide-sm"></div>
+    <button class="hbtn hide-sm" onclick="loadPreset()" data-tip="Load Example">⚡ Preset</button>
+    <button class="hbtn red hide-sm" onclick="clearLab()" data-tip="Clear All">✕ Clear</button>
+    <button class="hbtn hide-sm" onclick="snapshot()" data-tip="Save PNG">📷</button>
+    <div class="hdr-sep"></div>
+    <div style="display:flex;align-items:center;gap:.35rem">
+      <div class="pulse-dot"></div>
+      <span class="hdr-fps" id="fps-lbl">60fps</span>
+    </div>
+    <button class="hbtn" id="hbtn-rp" onclick="toggleDrawer('right')" data-tip="Analysis" style="display:none">📊</button>
+  </div>
+</header>
+
+<!-- ═══ BODY ═══ -->
+<div id="body">
+
+<!-- ══ LEFT PANEL ══ -->
+<div id="left-panel">
+  <!-- SOURCES -->
+  <div class="ps">
+    <div class="ps-hdr open" onclick="togglePs(this)">
+      <span>Wave Sources</span><span class="cnt" id="src-cnt">0</span><span class="ch">›</span>
+    </div>
+    <div class="ps-body" style="max-height:3000px">
+      <div id="src-list"></div>
+      <div class="tool-bar">
+        <button class="tool-bar-btn s" id="tbb-sound" onclick="setTool('sound')" data-tip="Add sound emitter">+ Sound</button>
+        <button class="tool-bar-btn l" id="tbb-light" onclick="setTool('light')" data-tip="Add light beam">+ Light</button>
+      </div>
+      <div class="tool-bar" style="padding-top:0">
+        <button class="tool-bar-btn w" id="tbb-wall" onclick="setTool('wall')" data-tip="Draw reflective wall">⊞ Wall</button>
+        <button class="tool-bar-btn p" id="tbb-prism" onclick="setTool('prism')" data-tip="Dispersion prism">◆ Prism</button>
+        <button class="tool-bar-btn o" id="tbb-obstacle" onclick="setTool('obstacle')" data-tip="Opaque blocker">■ Block</button>
+        <button class="tool-bar-btn e" id="tbb-erase" onclick="setTool('erase')" data-tip="Remove object">✕ Erase</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ENVIRONMENT -->
+  <div class="ps">
+    <div class="ps-hdr open" onclick="togglePs(this)">
+      <span>Environment</span><span class="ch">›</span>
+    </div>
+    <div class="ps-body" style="max-height:800px">
+      <div class="ps-inner">
+        <div class="ps-sub">Sound Medium</div>
+        <div class="env-seg">
+          <button class="env-btn on" onclick="setMedium('air',this)" data-tip="343 m/s">Air</button>
+          <button class="env-btn" onclick="setMedium('water',this)" data-tip="1480 m/s">Water</button>
+          <button class="env-btn" onclick="setMedium('steel',this)" data-tip="5100 m/s">Steel</button>
+        </div>
+        <div class="cr">
+          <div class="cl"><span>Echo Decay</span><span id="lbl-decay">50%</span></div>
+          <input type="range" class="s" id="sl-decay" min="0" max="100" value="50" oninput="setDecay(this)">
+        </div>
+        <div class="cr">
+          <div class="cl"><span>Room Damping</span><span id="lbl-damp">Low</span></div>
+          <input type="range" class="s" id="sl-damp" min="0" max="100" value="20" oninput="setDamp(this)">
+        </div>
+        <div class="ps-sub" style="margin-top:.5rem">Light Material</div>
+        <div class="env-seg">
+          <button class="env-btn on" onclick="setLightMat('air',this)" data-tip="n=1.00">Air</button>
+          <button class="env-btn" onclick="setLightMat('water',this)" data-tip="n=1.33">Water</button>
+          <button class="env-btn" onclick="setLightMat('glass',this)" data-tip="n=1.52">Glass</button>
+          <button class="env-btn" onclick="setLightMat('diamond',this)" data-tip="n=2.42">Diamond</button>
+        </div>
+        <div class="cr">
+          <div class="cl"><span>Refract Index (n₂)</span><span id="lbl-nidx">1.00</span></div>
+          <input type="range" class="l" id="sl-nidx" min="100" max="242" value="100" oninput="setNidx(this)">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RENDER SETTINGS -->
+  <div class="ps">
+    <div class="ps-hdr" onclick="togglePs(this)">
+      <span>Render Settings</span><span class="ch">›</span>
+    </div>
+    <div class="ps-body shut" style="max-height:0">
+      <div class="ps-inner">
+        <div class="tgl-row">
+          <span class="tgl-lbl">Dot Grid</span>
+          <label class="sw"><input type="checkbox" id="tog-grid" checked onchange="S.grid=this.checked"><div class="sw-tr"></div><div class="sw-th"></div></label>
+        </div>
+        <div class="tgl-row">
+          <span class="tgl-lbl">Interference</span>
+          <label class="sw"><input type="checkbox" id="tog-if" checked onchange="S.interference=this.checked"><div class="sw-tr"></div><div class="sw-th"></div></label>
+        </div>
+        <div class="tgl-row">
+          <span class="tgl-lbl">Particles</span>
+          <label class="sw"><input type="checkbox" id="tog-pt" checked onchange="S.particles=this.checked"><div class="sw-tr"></div><div class="sw-th"></div></label>
+        </div>
+        <div class="tgl-row">
+          <span class="tgl-lbl">Wave Trails</span>
+          <label class="sw"><input type="checkbox" id="tog-trail" onchange="S.trails=this.checked"><div class="sw-tr"></div><div class="sw-th"></div></label>
+        </div>
+        <div class="cr" style="margin-top:.7rem">
+          <div class="cl"><span>Glow</span><span id="lbl-glow">70%</span></div>
+          <input type="range" class="s" id="sl-glow" min="10" max="100" value="70" oninput="S.glow=this.value/100;setLbl('lbl-glow',this.value+'%');spct(this)">
+        </div>
+        <div class="cr">
+          <div class="cl"><span>Wave Speed</span><span id="lbl-wscale">1.0×</span></div>
+          <input type="range" class="s" id="sl-wscale" min="5" max="40" value="14" oninput="S.wscale=+this.value;setLbl('lbl-wscale',(+this.value/10).toFixed(1)+'×');spct(this)">
+        </div>
+        <div class="cr">
+          <div class="cl"><span>Particles</span><span id="lbl-ptcnt">80</span></div>
+          <input type="range" class="s" id="sl-ptcnt" min="10" max="180" value="80" oninput="S.ptCount=+this.value;setLbl('lbl-ptcnt',this.value);initPt();spct(this)">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GUIDE -->
+  <div class="ps">
+    <div class="ps-hdr" onclick="togglePs(this)"><span>Quick Guide</span><span class="ch">›</span></div>
+    <div class="ps-body shut" style="max-height:0">
+      <div class="ps-inner" style="font-size:.75rem;color:var(--dim);line-height:1.9">
+        <p>Select a tool → click canvas</p>
+        <p>Drag any source to reposition</p>
+        <p>Click source card to edit</p>
+        <p>Right-click → delete object</p>
+        <p>Wall: click-drag to draw</p>
+        <p>Prism: splits light to rainbow</p>
+        <p><kbd style="background:rgba(255,255,255,.07);padding:1px 5px;border-radius:3px;font-family:monospace">S</kbd> Sound &nbsp;
+          <kbd style="background:rgba(255,255,255,.07);padding:1px 5px;border-radius:3px;font-family:monospace">L</kbd> Light &nbsp;
+          <kbd style="background:rgba(255,255,255,.07);padding:1px 5px;border-radius:3px;font-family:monospace">W</kbd> Wall</p>
+        <p><kbd style="background:rgba(255,255,255,.07);padding:1px 5px;border-radius:3px;font-family:monospace">Del</kbd> Remove selected</p>
+      </div>
+    </div>
+  </div>
+</div><!-- end left-panel -->
+
+<!-- ══ CANVAS ══ -->
+<div id="canvas-area">
+  <div id="toolbar">
+    <button class="tbtn on" id="tb-select" onclick="setTool('select')" data-tip="Select & Move (Esc)">⊹</button>
+    <div class="tsep"></div>
+    <button class="tbtn" id="tb-sound" onclick="setTool('sound')" data-tip="Add Sound (S)">♬</button>
+    <button class="tbtn lt" id="tb-light" onclick="setTool('light')" data-tip="Add Light (L)">✦</button>
+    <div class="tsep"></div>
+    <button class="tbtn wl" id="tb-wall" onclick="setTool('wall')" data-tip="Draw Wall (W)">⊞</button>
+    <button class="tbtn lt" id="tb-prism" onclick="setTool('prism')" data-tip="Place Prism (P)">◆</button>
+    <button class="tbtn wl" id="tb-block" onclick="setTool('obstacle')" data-tip="Place Block">■</button>
+    <div class="tsep"></div>
+    <button class="tbtn er" id="tb-erase" onclick="setTool('erase')" data-tip="Erase (E)">✕</button>
+    <span class="tool-info" id="tool-hint">SELECT — drag objects to move them</span>
+  </div>
+  <div id="cc">
+    <canvas id="mc"></canvas>
+    <canvas id="pc"></canvas>
+    <!-- HUD -->
+    <div id="hud">
+      <div class="hud-row">fps <b id="h-fps">60</b></div>
+      <div class="hud-row">src <b id="h-src">0</b></div>
+      <div class="hud-row">pls <b id="h-pls">0</b></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ RIGHT PANEL ══ -->
+<div id="right-panel">
+  <!-- SELECTED -->
+  <div class="dp">
+    <div class="dp-t">Selected</div>
+    <div id="dp-sel"><p class="no-sel">Click any source<br>to inspect</p></div>
+  </div>
+  <!-- GLOBAL STATS -->
+  <div class="dp">
+    <div class="dp-t">Lab Stats</div>
+    <div class="dr"><span class="dk">Sound Sources</span><span class="dv" id="d-snd">0</span></div>
+    <div class="dr"><span class="dk">Light Sources</span><span class="dv p" id="d-lgt">0</span></div>
+    <div class="dr"><span class="dk">Objects</span><span class="dv go" id="d-obj">0</span></div>
+    <div class="dr"><span class="dk">Sound Speed</span><span class="dv" id="d-spd">343 m/s</span></div>
+    <div class="dr"><span class="dk">Light n₂</span><span class="dv p" id="d-nidx">1.00</span></div>
+  </div>
+  <!-- SCOPE -->
+  <div class="dp">
+    <div class="dp-t">Oscilloscope</div>
+    <canvas id="scope-c"></canvas>
+    <div style="font-family:'Space Mono',monospace;font-size:.5rem;color:var(--faint);text-align:center;margin-top:.3rem;letter-spacing:.8px">RESULTANT SUPERPOSITION</div>
+  </div>
+  <!-- INTERFERENCE -->
+  <div class="dp">
+    <div class="dp-t">Interference</div>
+    <div id="if-type" style="text-align:center;font-family:'Space Mono',monospace;font-size:.62rem;letter-spacing:1px;color:var(--faint);margin-bottom:.4rem">—</div>
+    <div class="if-bar"><div class="if-fill" id="if-fill" style="width:0%;background:var(--blue)"></div></div>
+    <div style="font-family:'Space Mono',monospace;font-size:.55rem;text-align:center;margin-top:.35rem;letter-spacing:.8px;color:var(--faint)" id="if-lbl">Add 2+ sound sources</div>
+  </div>
+  <!-- PHYSICS -->
+  <div class="dp">
+    <div class="dp-t">Physics</div>
+    <div class="fx" id="phys-formula">v = f × λ<br><span style="color:rgba(0,212,255,.4);font-size:.55rem">wave speed = frequency × wavelength</span></div>
+    <div class="dr"><span class="dk">Frequency</span><span class="dv" id="p-f">—</span></div>
+    <div class="dr"><span class="dk">Wavelength</span><span class="dv" id="p-wl">—</span></div>
+    <div class="dr"><span class="dk">Period</span><span class="dv" id="p-T">—</span></div>
+    <div class="dr"><span class="dk">Amplitude</span><span class="dv" id="p-A">—</span></div>
+    <div class="dr"><span class="dk">Energy</span><span class="dv go" id="p-E">—</span></div>
+  </div>
+  <!-- LIGHT SPECTRUM -->
+  <div class="dp">
+    <div class="dp-t">Light Data</div>
+    <div class="spec-mini"><div class="spec-cur" id="spec-cur" style="left:43%"></div></div>
+    <div style="display:flex;justify-content:space-between;font-family:'Space Mono',monospace;font-size:.5rem;color:var(--faint);margin-top:.25rem"><span>380nm</span><span id="spec-center" style="color:var(--purple)">550nm</span><span>780nm</span></div>
+    <div class="dr" style="margin-top:.5rem"><span class="dk">Wavelength</span><span class="dv p" id="d-wl">—</span></div>
+    <div class="dr"><span class="dk">Frequency</span><span class="dv p" id="d-tf">—</span></div>
+    <div class="dr"><span class="dk">Photon Energy</span><span class="dv go" id="d-pe">—</span></div>
+    <div class="dr"><span class="dk">Refract angle</span><span class="dv p" id="d-ra">—</span></div>
+  </div>
+</div><!-- end right-panel -->
+</div><!-- end body -->
+</div><!-- end wrap -->
+
+<!-- Mobile FABs -->
+<div id="fab">
+  <button class="fab-btn snd" onclick="setTool('sound');toast('Sound tool selected')" title="Add Sound">♬</button>
+  <button class="fab-btn lgt" onclick="setTool('light');toast('Light tool selected')" title="Add Light">✦</button>
+</div>
+
+<script>
+'use strict';
+/* ═══════════════════════════════════════════
+   CURSOR
+═══════════════════════════════════════════ */
+const $csr=document.getElementById('csr'),
+      $ring=document.getElementById('csr-ring');
+let cmx=0,cmy=0,crx=0,cry=0;
+document.addEventListener('mousemove',e=>{cmx=e.clientX;cmy=e.clientY;$csr.style.left=cmx+'px';$csr.style.top=cmy+'px'});
+(function rRing(){crx+=(cmx-crx)*.13;cry+=(cmy-cry)*.13;$ring.style.left=crx+'px';$ring.style.top=cry+'px';requestAnimationFrame(rRing)})();
+document.addEventListener('mousedown',()=>$csr.style.transform='translate(-50%,-50%) scale(1.8)');
+document.addEventListener('mouseup',()=>$csr.style.transform='translate(-50%,-50%) scale(1)');
+
+/* ═══════════════════════════════════════════
+   CANVAS
+═══════════════════════════════════════════ */
+const MC=document.getElementById('mc'),CTX=MC.getContext('2d');
+const PC=document.getElementById('pc'),PCTX=PC.getContext('2d');
+const SC=document.getElementById('scope-c');
+SC.width=240;SC.height=60;
+const SCTX=SC.getContext('2d');
+let CW,CH;
+function resizeCanvas(){
+  const cc=document.getElementById('cc');
+  CW=MC.width=PC.width=cc.clientWidth;
+  CH=MC.height=PC.height=cc.clientHeight;
+  initPt();
+}
+window.addEventListener('resize',debounce(resizeCanvas,80));
+function debounce(fn,ms){let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms)}}
+
+/* ═══════════════════════════════════════════
+   RESPONSIVE PANEL VISIBILITY
+═══════════════════════════════════════════ */
+function checkLayout(){
+  const w=window.innerWidth;
+  const lp=document.getElementById('left-panel'),rp=document.getElementById('right-panel');
+  const hlp=document.getElementById('hbtn-lp'),hrp=document.getElementById('hbtn-rp');
+  if(w<=900){lp.style.display='block';rp.style.display='block';hlp.style.display='flex';hrp.style.display='flex';}
+  else{lp.style.display='block';rp.style.display='block';lp.style.transform='';rp.style.transform='';lp.classList.remove('open');rp.classList.remove('open');hlp.style.display='none';hrp.style.display='none';}
+}
+function toggleDrawer(side){
+  const el=document.getElementById(side+'-panel'),ov=document.getElementById('overlay');
+  const isOpen=el.classList.toggle('open');
+  ov.style.display=isOpen?'block':'none';
+}
+function closeDrawers(){
+  document.getElementById('left-panel').classList.remove('open');
+  document.getElementById('right-panel').classList.remove('open');
+  document.getElementById('overlay').style.display='none';
+}
+window.addEventListener('resize',debounce(checkLayout,100));
+
+/* ═══════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════ */
+function uid(){return Date.now().toString(36)+Math.random().toString(36).substr(2,5)}
+function setLbl(id,v){const e=document.getElementById(id);if(e)e.textContent=v}
+function spct(el){const p=((+el.value-+el.min)/(+el.max-+el.min)*100).toFixed(1);el.style.setProperty('--pct',p+'%')}
+function wlToRgb(wl){
+  let r,g,b;
+  if(wl<380)return[148,0,211];
+  if(wl<440){r=(440-wl)/60;g=0;b=1}
+  else if(wl<490){r=0;g=(wl-440)/50;b=1}
+  else if(wl<510){r=0;g=1;b=(510-wl)/20}
+  else if(wl<580){r=(wl-510)/70;g=1;b=0}
+  else if(wl<645){r=1;g=(645-wl)/65;b=0}
+  else{r=1;g=0;b=0}
+  return[Math.round(r*255),Math.round(g*255),Math.round(b*255)];
+}
+function hexToRgb(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]}
+const toast=(msg,ms=2200)=>{const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._tm);t._tm=setTimeout(()=>t.classList.remove('show'),ms)};
+
+/* ═══════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════ */
+const MEDS={air:{spd:343,lbl:'Air'},water:{spd:1480,lbl:'Water'},steel:{spd:5100,lbl:'Steel'}};
+const MATS={air:1.00,water:1.33,glass:1.52,diamond:2.42};
+const PALETTES=['#00d4ff','#00ffaa','#ff6b35','#a855f7','#fbbf24','#f472b6','#34d399','#60a5fa'];
+let palIdx=0;
+
+const S={
+  objs:[],pulses:[],selId:null,tool:'select',
+  audioOn:false,slowMo:false,
+  medium:'air',lightMat:'air',nidx:1.00,
+  grid:true,interference:true,particles:true,trails:false,
+  glow:.7,wscale:14,ptCount:80,
+  decay:.5,damp:.2,
+  t:0,frame:0,fps:60,
+  wallStart:null,dragging:null,dragOff:{x:0,y:0}
+};
+
+/* ═══════════════════════════════════════════
+   WEB AUDIO ENGINE (smooth, no-pop)
+═══════════════════════════════════════════ */
+const Aud={
+  ctx:null,master:null,map:new Map(),
+  boot(){
+    if(this.ctx)return;
+    this.ctx=new(window.AudioContext||window.webkitAudioContext)();
+    this.master=this.ctx.createGain();
+    this.master.gain.setValueAtTime(.35,this.ctx.currentTime);
+    this.master.connect(this.ctx.destination);
+  },
+  add(id,freq,amp,type){
+    if(!this.ctx||this.map.has(id))return;
+    const osc=this.ctx.createOscillator();
+    const env=this.ctx.createGain();
+    const filt=this.ctx.createBiquadFilter();
+    filt.type='lowpass';filt.frequency.value=4000;filt.Q.value=0.7;
+    osc.type=type||'sine';
+    osc.frequency.setValueAtTime(Math.min(+freq||440,1600),this.ctx.currentTime);
+    env.gain.setValueAtTime(0,this.ctx.currentTime);
+    env.gain.linearRampToValueAtTime(Math.min(amp,.25),this.ctx.currentTime+.04);
+    osc.connect(filt);filt.connect(env);env.connect(this.master);
+    osc.start();this.map.set(id,{osc,env,filt});
+  },
+  remove(id){
+    const s=this.map.get(id);if(!s)return;
+    const t=this.ctx.currentTime;
+    s.env.gain.setValueAtTime(s.env.gain.value,t);
+    s.env.gain.linearRampToValueAtTime(0,t+.06);
+    setTimeout(()=>{try{s.osc.stop();s.osc.disconnect();s.env.disconnect();s.filt.disconnect()}catch(e){}},100);
+    this.map.delete(id);
+  },
+  setFreq(id,f){const s=this.map.get(id);if(s)s.osc.frequency.linearRampToValueAtTime(Math.min(+f||440,1600),this.ctx.currentTime+.02)},
+  setAmp(id,a){const s=this.map.get(id);if(s)s.env.gain.linearRampToValueAtTime(Math.min(a,.25),this.ctx.currentTime+.02)},
+  setType(id,tp){const s=this.map.get(id);if(s)s.osc.type=tp},
+  muteAll(m){if(!this.ctx)return;this.master.gain.linearRampToValueAtTime(m?0:.35,this.ctx.currentTime+.05)},
+  resumeCtx(){if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume()},
+};
+
+/* ═══════════════════════════════════════════
+   TOOL SYSTEM
+═══════════════════════════════════════════ */
+const TOOL_HINTS={
+  select:'SELECT — click to inspect, drag to move',
+  sound:'SOUND EMITTER — click canvas to place',
+  light:'LIGHT SOURCE — click canvas to place',
+  wall:'WALL — click and drag to draw a reflector',
+  prism:'PRISM — click to place (splits light)',
+  obstacle:'BLOCKER — click to place opaque object',
+  erase:'ERASE — click any object to delete it'
+};
+const TB_IDS={select:'tb-select',sound:'tb-sound',light:'tb-light',wall:'tb-wall',prism:'tb-prism',obstacle:'tb-block',erase:'tb-erase'};
+const TBB_IDS={sound:'tbb-sound',light:'tbb-light',wall:'tbb-wall',prism:'tbb-prism',obstacle:'tbb-obstacle',erase:'tbb-erase'};
+function setTool(t){
+  S.tool=t;S.wallStart=null;
+  document.querySelectorAll('.tbtn,.tool-bar-btn').forEach(b=>b.classList.remove('on'));
+  [TB_IDS[t],TBB_IDS[t]].forEach(id=>{const b=document.getElementById(id);if(b)b.classList.add('on')});
+  setLbl('tool-hint',TOOL_HINTS[t]||'');
+  const cs={select:S.audioOn?'var(--blue)':'var(--blue)',sound:'var(--blue)',light:'var(--purple)',
+    wall:'var(--gold)',prism:'var(--purple)',obstacle:'var(--gold)',erase:'var(--red)'};
+  $csr.style.background=cs[t]||'var(--blue)';
+  $csr.style.boxShadow=`0 0 10px ${cs[t]||'var(--blue)'}`;
+}
+
+/* ═══════════════════════════════════════════
+   OBJECTS
+═══════════════════════════════════════════ */
+function makeSound(x,y){
+  const id=uid(),color=PALETTES[palIdx++%PALETTES.length];
+  const obj={id,type:'sound',x,y,color,freq:440,amp:.65,wt:'sine',phase:0,enabled:true,medium:S.medium};
+  S.objs.push(obj);
+  if(S.audioOn)Aud.add(id,obj.freq,obj.amp,obj.wt);
+  buildSrc(obj);selObj(id);updateCounts();return obj;
+}
+function makeLight(x,y){
+  const id=uid(),color='#a855f7';
+  const obj={id,type:'light',x,y,color,wl:550,intensity:.8,angle:0,beamW:2.5,enabled:true};
+  S.objs.push(obj);
+  buildSrc(obj);selObj(id);updateCounts();return obj;
+}
+function makeWall(x1,y1,x2,y2){
+  const id=uid();
+  S.objs.push({id,type:'wall',x:x1,y:y1,x2,y2,reflect:.85});
+  updateCounts();return id;
+}
+function makePrism(x,y){
+  const id=uid();
+  S.objs.push({id,type:'prism',x,y,rot:0,size:50});
+  updateCounts();return id;
+}
+function makeObstacle(x,y){
+  const id=uid();
+  S.objs.push({id,type:'obstacle',x,y,w:70,h:45});
+  updateCounts();return id;
+}
+function delObj(id){
+  const i=S.objs.findIndex(o=>o.id===id);if(i<0)return;
+  const o=S.objs[i];
+  if(o.type==='sound')Aud.remove(id);
+  S.objs.splice(i,1);
+  const card=document.getElementById('sc-'+id);if(card)card.remove();
+  if(S.selId===id){S.selId=null;renderSelPanel(null);}
+  updateCounts();
+}
+function selObj(id){
+  S.selId=id;
+  document.querySelectorAll('.src-card').forEach(c=>c.classList.remove('sel-s','sel-l'));
+  if(!id){renderSelPanel(null);return;}
+  const o=S.objs.find(o=>o.id===id);if(!o){renderSelPanel(null);return;}
+  const card=document.getElementById('sc-'+id);
+  if(card){card.classList.add(o.type==='light'?'sel-l':'sel-s');card.scrollIntoView({block:'nearest',behavior:'smooth'});}
+  renderSelPanel(o);
+}
+function updateCounts(){
+  const snd=S.objs.filter(o=>o.type==='sound').length;
+  const lgt=S.objs.filter(o=>o.type==='light').length;
+  const obj=S.objs.filter(o=>!['sound','light'].includes(o.type)).length;
+  const all=snd+lgt;
+  setLbl('src-cnt',all);setLbl('h-src',all);
+  setLbl('d-snd',snd);setLbl('d-lgt',lgt);setLbl('d-obj',obj);
+}
+
+/* ═══════════════════════════════════════════
+   SOURCE CARD BUILDER
+═══════════════════════════════════════════ */
+function buildSrc(obj){
+  const list=document.getElementById('src-list');
+  const d=document.createElement('div');d.className='src-card';d.id='sc-'+obj.id;
+  if(obj.type==='sound'){
+    const[r,g,b]=hexToRgb(obj.color);
+    d.innerHTML=`
+    <div class="src-hdr" onclick="selObj('${obj.id}');expandCard('${obj.id}')">
+      <div class="src-dot" style="background:${obj.color};box-shadow:0 0 5px ${obj.color}"></div>
+      <span class="src-label" style="color:var(--text)">Sound</span>
+      <span class="src-freq" style="color:${obj.color}" id="sv-${obj.id}">${obj.freq}Hz</span>
+      <div class="src-act">
+        <button class="sa-btn" id="smute-${obj.id}" onclick="event.stopPropagation();toggleMuteObj('${obj.id}')" title="Mute">♪</button>
+        <button class="sa-btn" onclick="event.stopPropagation();delObj('${obj.id}')" title="Delete">×</button>
+      </div>
+    </div>
+    <div class="src-body" id="sb-${obj.id}">
+      <div class="seg" style="margin-bottom:.7rem">
+        <button class="seg-btn on" onclick="setSrcWt('${obj.id}','sine',this)">Sine</button>
+        <button class="seg-btn" onclick="setSrcWt('${obj.id}','square',this)">Square</button>
+        <button class="seg-btn" onclick="setSrcWt('${obj.id}','triangle',this)">Triangle</button>
+      </div>
+      <div class="cr"><div class="cl"><span>Frequency</span><span id="lf-${obj.id}">${obj.freq} Hz</span></div>
+        <input type="range" class="s" min="20" max="1800" value="${obj.freq}" oninput="setSrcFreq('${obj.id}',this)"></div>
+      <div class="cr"><div class="cl"><span>Amplitude</span><span id="la-${obj.id}">${obj.amp.toFixed(2)}</span></div>
+        <input type="range" class="s" min="1" max="100" value="${Math.round(obj.amp*100)}" oninput="setSrcAmp('${obj.id}',this)"></div>
+      <div class="cr"><div class="cl"><span>Phase</span><span id="lp-${obj.id}">0°</span></div>
+        <input type="range" class="s" min="0" max="360" value="0" oninput="setSrcPhase('${obj.id}',this)"></div>
+      <div class="cr"><div class="cl"><span>Medium</span></div></div>
+      <div class="seg">
+        <button class="seg-btn ${obj.medium==='air'?'on':''}" onclick="setSrcMed('${obj.id}','air',this)">Air</button>
+        <button class="seg-btn ${obj.medium==='water'?'on':''}" onclick="setSrcMed('${obj.id}','water',this)">H₂O</button>
+        <button class="seg-btn ${obj.medium==='steel'?'on':''}" onclick="setSrcMed('${obj.id}','steel',this)">Steel</button>
+      </div>
+    </div>`;
+  } else {
+    const[r,g,b]=wlToRgb(obj.wl);
+    d.innerHTML=`
+    <div class="src-hdr" onclick="selObj('${obj.id}');expandCard('${obj.id}')">
+      <div class="src-dot" style="background:rgb(${r},${g},${b});box-shadow:0 0 5px rgb(${r},${g},${b})"></div>
+      <span class="src-label" style="color:var(--text)">Light</span>
+      <span class="src-freq" style="color:rgb(${r},${g},${b})" id="sv-${obj.id}">${obj.wl}nm</span>
+      <div class="src-act">
+        <button class="sa-btn" id="smute-${obj.id}" onclick="event.stopPropagation();toggleMuteObj('${obj.id}')" title="Hide">◎</button>
+        <button class="sa-btn" onclick="event.stopPropagation();delObj('${obj.id}')" title="Delete">×</button>
+      </div>
+    </div>
+    <div class="src-body" id="sb-${obj.id}">
+      <div class="wl-swatch" id="wls-${obj.id}" style="background:rgb(${r},${g},${b})"></div>
+      <div class="cr"><div class="cl"><span>Wavelength</span><span id="lwl-${obj.id}">${obj.wl}nm</span></div>
+        <input type="range" class="l" min="380" max="780" value="${obj.wl}" oninput="setSrcWl('${obj.id}',this)"></div>
+      <div class="cr"><div class="cl"><span>Intensity</span><span id="li-${obj.id}">${Math.round(obj.intensity*100)}%</span></div>
+        <input type="range" class="l" min="1" max="100" value="${Math.round(obj.intensity*100)}" oninput="setSrcInt('${obj.id}',this)"></div>
+      <div class="cr"><div class="cl"><span>Angle</span><span id="lang-${obj.id}">0°</span></div>
+        <input type="range" class="l" min="-90" max="90" value="0" oninput="setSrcAng('${obj.id}',this)"></div>
+      <div class="cr"><div class="cl"><span>Beam Width</span><span id="lbw-${obj.id}">${obj.beamW.toFixed(1)}</span></div>
+        <input type="range" class="l" min="10" max="120" value="${Math.round(obj.beamW*10)}" oninput="setSrcBW('${obj.id}',this)"></div>
+    </div>`;
+  }
+  list.appendChild(d);
+  d.querySelectorAll('input[type=range]').forEach(el=>spct(el));
+}
+function expandCard(id){
+  const b=document.getElementById('sb-'+id);if(b)b.classList.toggle('open');
+}
+function setSrcFreq(id,el){
+  const o=S.objs.find(o=>o.id===id);if(!o)return;
+  o.freq=+el.value;setLbl('sv-'+id,o.freq+'Hz');setLbl('lf-'+id,o.freq+' Hz');
+  Aud.setFreq(id,o.freq);spct(el);if(S.selId===id)renderSelPanel(o);
+}
+function setSrcAmp(id,el){
+  const o=S.objs.find(o=>o.id===id);if(!o)return;
+  o.amp=el.value/100;setLbl('la-'+id,o.amp.toFixed(2));
+  Aud.setAmp(id,o.amp);spct(el);
+}
+function setSrcPhase(id,el){
+  const o=S.objs.find(o=>o.id===id);if(!o)return;
+  o.phase=+el.value;setLbl('lp-'+id,o.phase+'°');spct(el);
+}
+function setSrcWt(id,wt,btn){
+  const o=S.objs.find(o=>o.id===id);if(!o)return;
+  o.wt=wt;btn.closest('.seg').querySelectorAll('.seg-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');Aud.setType(id,wt);
+}
+function setSrcMed(id,med,btn){
+  const o=S.objs.find(o=>o.id===id);if(!o)return;
+  o.medium=med;btn.closest('.seg').querySelectorAll('.seg-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');if(S.selId===id)renderSelPanel(o);
+}
+function setSrcWl(id,el){
+  const o=S.objs.find(o=>o.id===id);if(!o)return;
+  o.wl=+el.value;const[r,g,b]=wlToRgb(o.wl);const col=`rgb(${r},${g},${b})`;
+  setLbl('sv-'+id,o.wl+'nm');document.getElementById('sv-'+id).style.color=col;
+  setLbl('lwl-'+id,o.wl+'nm');
+  const sw=document.getElementById('wls-'+id);if(sw)sw.style.background=col;
+  const dot=document.getElementById('sc-'+id)?.querySelector('.src-dot');
+  if(dot){dot.style.background=col;dot.style.boxShadow=`0 0 5px ${col}`;}
+  spct(el);if(S.selId===id)renderSelPanel(o);
+}
+function setSrcInt(id,el){
+  const o=S.objs.find(o=>o.id===id);if(!o)return;
+  o.intensity=el.value/100;setLbl('li-'+id,el.value+'%');spct(el);
+}
+function setSrcAng(id,el){
+  const o=S.objs.find(o=>o.id===id);if(!o)return;
+  o.angle=+el.value;setLbl('lang-'+id,el.value+'°');spct(el);
+}
+function setSrcBW(id,el){
+  const o=S.objs.find(o=>o.id===id);if(!o)return;
+  o.beamW=el.value/10;setLbl('lbw-'+id,o.beamW.toFixed(1));spct(el);
+}
+function toggleMuteObj(id){
+  const o=S.objs.find(o=>o.id===id);if(!o)return;
+  o.enabled=!o.enabled;
+  const btn=document.getElementById('smute-'+id);
+  if(o.type==='sound'){
+    btn.classList.toggle('muted',!o.enabled);
+    if(o.enabled&&S.audioOn)Aud.add(id,o.freq,o.amp,o.wt);
+    else Aud.remove(id);
+  } else {
+    btn.classList.toggle('muted',!o.enabled);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   GLOBAL CONTROLS
+═══════════════════════════════════════════ */
+function toggleAudio(){
+  S.audioOn=!S.audioOn;
+  const btn=document.getElementById('hbtn-audio');
+  if(S.audioOn){
+    Aud.boot();Aud.resumeCtx();
+    S.objs.filter(o=>o.type==='sound'&&o.enabled).forEach(o=>Aud.add(o.id,o.freq,o.amp,o.wt));
+    btn.textContent='♪ Audio';btn.classList.add('on');toast('Audio enabled');
+  } else {
+    S.objs.filter(o=>o.type==='sound').forEach(o=>Aud.remove(o.id));
+    btn.textContent='♪ Audio';btn.classList.remove('on');toast('Audio off');
+  }
+}
+function toggleSlowMo(){
+  S.slowMo=!S.slowMo;
+  document.getElementById('hbtn-slow').classList.toggle('on',S.slowMo);
+  toast(S.slowMo?'Slow motion ×0.25':'Normal speed');
+}
+function clearLab(){
+  [...S.objs].forEach(o=>delObj(o.id));
+  S.pulses=[];document.getElementById('src-list').innerHTML='';
+  S.selId=null;renderSelPanel(null);updateCounts();toast('Lab cleared');
+}
+function snapshot(){
+  const a=document.createElement('a');a.download='wavefield.png';a.href=MC.toDataURL('image/png');a.click();
+  toast('Screenshot saved');
+}
+function loadPreset(){
+  clearLab();
+  const s1=makeSound(CW*.28,CH*.5);s1.freq=330;rebuildSrcFreq(s1);
+  const s2=makeSound(CW*.72,CH*.5);s2.freq=440;rebuildSrcFreq(s2);
+  const l1=makeLight(CW*.5,CH*.18);l1.angle=35;l1.wl=488;rebuildSrcWl(l1);
+  makePrism(CW*.5,CH*.62);
+  makeWall(CW*.1,CH*.15,CW*.1,CH*.85);
+  makeWall(CW*.9,CH*.15,CW*.9,CH*.85);
+  updateCounts();toast('Preset loaded — 2 sound + 1 light + prism + walls');
+}
+function rebuildSrcFreq(o){const el=document.querySelector(`#sb-${o.id} input[type=range].s`);if(el){el.value=o.freq;spct(el);setLbl('sv-'+o.id,o.freq+'Hz');setLbl('lf-'+o.id,o.freq+' Hz');}}
+function rebuildSrcWl(o){const[r,g,b]=wlToRgb(o.wl);const col=`rgb(${r},${g},${b})`;setLbl('sv-'+o.id,o.wl+'nm');document.getElementById('sv-'+o.id).style.color=col;}
+function setMedium(m,btn){
+  S.medium=m;S.objs.filter(o=>o.type==='sound').forEach(o=>o.medium=m);
+  btn.closest('.env-seg').querySelectorAll('.env-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');setLbl('d-spd',MEDS[m].spd+' m/s');
+}
+function setLightMat(m,btn){
+  S.lightMat=m;S.nidx=MATS[m];
+  btn.closest('.env-seg').querySelectorAll('.env-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  document.getElementById('sl-nidx').value=Math.round(S.nidx*100);
+  spct(document.getElementById('sl-nidx'));
+  setLbl('lbl-nidx',S.nidx.toFixed(2));setLbl('d-nidx',S.nidx.toFixed(2));
+}
+function setNidx(el){
+  S.nidx=el.value/100;setLbl('lbl-nidx',S.nidx.toFixed(2));setLbl('d-nidx',S.nidx.toFixed(2));spct(el);
+}
+function setDecay(el){S.decay=el.value/100;setLbl('lbl-decay',el.value+'%');spct(el)}
+function setDamp(el){const l=['None','Low','Medium','High','Max'];S.damp=el.value/100;setLbl('lbl-damp',l[Math.floor(el.value/25)]);spct(el)}
+function togglePs(hdr){
+  const body=hdr.nextElementSibling;hdr.classList.toggle('open');
+  body.classList.toggle('shut');
+  if(!body.classList.contains('shut')){body.style.maxHeight=body.scrollHeight+3000+'px';}
+  else body.style.maxHeight='0';
+}
+
+/* ═══════════════════════════════════════════
+   PARTICLES
+═══════════════════════════════════════════ */
+let PTS=[];
+function initPt(){
+  PTS=[];if(!CW||!CH)return;
+  for(let i=0;i<S.ptCount;i++)PTS.push({x:Math.random()*CW,y:Math.random()*CH,
+    vx:(Math.random()-.5)*.22,vy:(Math.random()-.5)*.22,
+    r:Math.random()*1.1+.3,a:Math.random()*.35+.05,h:Math.random()>.5?185:268});
+}
+function drawPts(){
+  if(!S.particles)return;
+  const dt=S.slowMo?.25:1;
+  PTS.forEach(p=>{
+    p.x+=p.vx*dt;p.y+=p.vy*dt;
+    if(p.x<0)p.x=CW;if(p.x>CW)p.x=0;
+    if(p.y<0)p.y=CH;if(p.y>CH)p.y=0;
+    CTX.beginPath();CTX.arc(p.x,p.y,p.r,0,Math.PI*2);
+    CTX.fillStyle=`hsla(${p.h},100%,70%,${p.a})`;CTX.fill();
+  });
+}
+
+/* ═══════════════════════════════════════════
+   DOT GRID
+═══════════════════════════════════════════ */
+function drawGrid(){
+  if(!S.grid)return;
+  const sp=42;CTX.fillStyle='rgba(0,212,255,0.045)';
+  for(let x=sp/2;x<CW;x+=sp)for(let y=sp/2;y<CH;y+=sp){
+    CTX.beginPath();CTX.arc(x,y,1,0,Math.PI*2);CTX.fill();
+  }
+}
+
+/* ═══════════════════════════════════════════
+   SOUND PULSE SYSTEM (physics-based)
+═══════════════════════════════════════════ */
+const pulseTick={};
+function tickPulses(){
+  const dt=S.slowMo?.25:1;
+  S.objs.filter(o=>o.type==='sound'&&o.enabled).forEach(o=>{
+    if(!pulseTick[o.id])pulseTick[o.id]=0;
+    pulseTick[o.id]++;
+    // Emit rate scales with frequency (higher freq = denser rings)
+    const rate=Math.max(5,Math.round(80/Math.log10(Math.max(o.freq,22))));
+    if(pulseTick[o.id]>=rate){
+      pulseTick[o.id]=0;
+      const spd=MEDS[o.medium||S.medium].spd;
+      S.pulses.push({
+        id:uid(),src:o.id,x:o.x,y:o.y,r:4,
+        maxR:Math.max(CW,CH)*1.1,
+        spd:(spd/S.wscale)*dt*.5,
+        amp:o.amp,col:o.color,freq:o.freq,
+        phase:o.phase*Math.PI/180,wt:o.wt,
+      });
+    }
+  });
+  S.pulses.forEach(p=>{p.r+=p.spd*(S.slowMo?.28:1)});
+  S.pulses=S.pulses.filter(p=>p.r<p.maxR);
+  setLbl('h-pls',S.pulses.length);
+}
+function drawSound(){
+  CTX.save();
+  if(S.interference)CTX.globalCompositeOperation='lighter';
+  S.pulses.forEach(p=>{
+    const prog=p.r/p.maxR;
+    const alpha=Math.max(0,(1-prog)*p.amp*S.glow*.55);
+    if(alpha<.005)return;
+    const[r,g,b]=hexToRgb(p.col);
+    CTX.beginPath();CTX.arc(p.x,p.y,p.r,0,Math.PI*2);
+    CTX.strokeStyle=`rgba(${r},${g},${b},${alpha})`;CTX.lineWidth=1.5;CTX.stroke();
+    if(S.glow>.4){
+      CTX.beginPath();CTX.arc(p.x,p.y,p.r,0,Math.PI*2);
+      CTX.strokeStyle=`rgba(${r},${g},${b},${alpha*.22})`;CTX.lineWidth=10;CTX.stroke();
+    }
+  });
+  CTX.restore();
+}
+
+/* ═══════════════════════════════════════════
+   LIGHT RAY PHYSICS (Snell's Law)
+═══════════════════════════════════════════ */
+function segInt(px,py,dx,dy,ax,ay,bx,by){
+  const den=dx*(by-ay)-dy*(bx-ax);if(Math.abs(den)<1e-9)return null;
+  const t=((ax-px)*(by-ay)-(ay-py)*(bx-ax))/den;
+  const s=((ax-px)*dy-(ay-py)*dx)/den;
+  if(t>.001&&s>=0&&s<=1)return{t,x:px+t*dx,y:py+t*dy,
+    nx:(ay-by)/Math.hypot(bx-ax,by-ay),ny:(bx-ax)/Math.hypot(bx-ax,by-ay)};
+  return null;
+}
+function prismPts(p){
+  const s=p.size,r=p.rot;
+  return[[0,-s*.9],[s*.8,s*.55],[-s*.8,s*.55]].map(([x,y])=>[
+    p.x+x*Math.cos(r)-y*Math.sin(r),
+    p.y+x*Math.sin(r)+y*Math.cos(r)
+  ]);
+}
+function prismInt(px,py,dx,dy,prism){
+  const pts=prismPts(prism);let best=null;
+  for(let i=0;i<3;i++){
+    const[ax,ay]=pts[i],[bx,by]=pts[(i+1)%3];
+    const h=segInt(px,py,dx,dy,ax,ay,bx,by);
+    if(h&&(!best||h.t<best.t))best={...h,isPrism:true};
+  }
+  return best;
+}
+function castRay(ox,oy,ang,wl,intens,depth=0,srcId=null){
+  if(depth>6||intens<.035)return;
+  const dx=Math.cos(ang),dy=Math.sin(ang);
+  let best=null,bd=Infinity;
+  // walls
+  S.objs.filter(o=>o.type==='wall').forEach(w=>{
+    const h=segInt(ox,oy,dx,dy,w.x,w.y,w.x2,w.y2);
+    if(h&&h.t<bd){best={...h,obj:w,kind:'wall'};bd=h.t}
+  });
+  // prisms
+  S.objs.filter(o=>o.type==='prism').forEach(p=>{
+    const h=prismInt(ox,oy,dx,dy,p);
+    if(h&&h.t<bd){best={...h,obj:p,kind:'prism'};bd=h.t}
+  });
+  // obstacles
+  S.objs.filter(o=>o.type==='obstacle').forEach(ob=>{
+    const hw=ob.w/2,hh=ob.h/2;
+    const sides=[[ob.x-hw,ob.y-hh,ob.x+hw,ob.y-hh],[ob.x+hw,ob.y-hh,ob.x+hw,ob.y+hh],
+      [ob.x+hw,ob.y+hh,ob.x-hw,ob.y+hh],[ob.x-hw,ob.y+hh,ob.x-hw,ob.y-hh]];
+    sides.forEach(([ax,ay,bx,by])=>{
+      const h=segInt(ox,oy,dx,dy,ax,ay,bx,by);
+      if(h&&h.t<bd){best={...h,kind:'block'};bd=h.t}
+    });
+  });
+  // compute endpoint
+  let ex,ey;
+  if(!best){
+    let t=Infinity;
+    if(dx>1e-6)t=Math.min(t,(CW-ox)/dx);else if(dx<-1e-6)t=Math.min(t,-ox/dx);
+    if(dy>1e-6)t=Math.min(t,(CH-oy)/dy);else if(dy<-1e-6)t=Math.min(t,-oy/dy);
+    ex=ox+dx*t;ey=oy+dy*t;
+  }else{ex=best.x;ey=best.y}
+  const[r,g,b]=wlToRgb(wl);const gl=S.glow;
+  const src=S.objs.find(o=>o.id===srcId);const bw=src?src.beamW:2.5;
+  // Draw beam
+  CTX.save();CTX.globalCompositeOperation='lighter';
+  CTX.beginPath();CTX.moveTo(ox,oy);CTX.lineTo(ex,ey);
+  CTX.strokeStyle=`rgba(${r},${g},${b},${intens*gl*.85})`;CTX.lineWidth=bw;CTX.stroke();
+  if(gl>.3){
+    CTX.strokeStyle=`rgba(${r},${g},${b},${intens*gl*.14})`;CTX.lineWidth=bw+12;CTX.stroke();
+  }
+  // Animated photon
+  const pf=((S.t*.5+depth*.4)%1);
+  CTX.beginPath();CTX.arc(ox+(ex-ox)*pf,oy+(ey-oy)*pf,bw+1.5,0,Math.PI*2);
+  CTX.fillStyle=`rgba(${r},${g},${b},${intens*gl*.9})`;CTX.fill();
+  CTX.restore();
+  if(!best)return;
+  if(best.kind==='wall'){
+    const dot=dx*best.nx+dy*best.ny;
+    const rx=dx-2*dot*best.nx,ry=dy-2*dot*best.ny;
+    castRay(ex+rx*.5,ey+ry*.5,Math.atan2(ry,rx),wl,intens*(best.obj.reflect||.85),depth+1,srcId);
+  } else if(best.kind==='prism'){
+    // Disperse into spectrum via Snell approximation
+    const n2=S.nidx>1?S.nidx:1.52;
+    const dispColors=[380,430,480,520,560,600,650,700];
+    const spread=0.06+Math.abs(S.nidx-1)*.3;
+    dispColors.forEach((dwl,i)=>{
+      const d_ang=ang+(-(dispColors.length/2)+i)*spread*.13;
+      const sinT=Math.sin(d_ang-ang)*1.0/n2;
+      const refAng=d_ang+Math.asin(Math.max(-1,Math.min(1,sinT)));
+      castRay(ex+dx*.5,ey+dy*.5,refAng,dwl,intens*.72,depth+1,srcId);
+    });
+  }
+  // block = stop
+}
+function drawLight(){
+  S.objs.filter(o=>o.type==='light'&&o.enabled).forEach(src=>{
+    castRay(src.x,src.y,src.angle*Math.PI/180,src.wl,src.intensity,0,src.id);
+  });
+}
+
+/* ═══════════════════════════════════════════
+   OBJECT RENDERING
+═══════════════════════════════════════════ */
+function drawObjs(){
+  S.objs.forEach(o=>{
+    const sel=o.id===S.selId;
+    if(o.type==='wall'){
+      CTX.save();
+      CTX.beginPath();CTX.moveTo(o.x,o.y);CTX.lineTo(o.x2,o.y2);
+      CTX.strokeStyle=sel?'rgba(0,212,255,.95)':'rgba(0,212,255,.5)';
+      CTX.lineWidth=sel?2.5:1.8;CTX.stroke();
+      if(sel){CTX.strokeStyle='rgba(0,212,255,.15)';CTX.lineWidth=12;CTX.stroke();}
+      // End handles when selected
+      if(sel){
+        [[o.x,o.y],[o.x2,o.y2]].forEach(([hx,hy])=>{
+          CTX.beginPath();CTX.arc(hx,hy,5,0,Math.PI*2);
+          CTX.fillStyle='var(--blue)';CTX.fill();
+        });
+      }
+      CTX.restore();
+    } else if(o.type==='prism'){
+      const pts=prismPts(o);
+      CTX.save();
+      CTX.beginPath();CTX.moveTo(pts[0][0],pts[0][1]);
+      pts.forEach(p=>CTX.lineTo(p[0],p[1]));CTX.closePath();
+      CTX.fillStyle='rgba(150,200,255,.06)';CTX.fill();
+      CTX.strokeStyle=sel?'rgba(155,92,255,.95)':'rgba(155,92,255,.5)';
+      CTX.lineWidth=sel?2:1.5;CTX.stroke();
+      if(sel){CTX.strokeStyle='rgba(155,92,255,.15)';CTX.lineWidth=10;CTX.stroke();}
+      CTX.restore();
+    } else if(o.type==='obstacle'){
+      const hw=o.w/2,hh=o.h/2;
+      CTX.save();
+      CTX.fillStyle='rgba(255,208,0,.055)';
+      CTX.strokeStyle=sel?'rgba(255,208,0,.9)':'rgba(255,208,0,.4)';
+      CTX.lineWidth=sel?2:1.5;
+      CTX.fillRect(o.x-hw,o.y-hh,o.w,o.h);
+      CTX.strokeRect(o.x-hw,o.y-hh,o.w,o.h);
+      if(sel){CTX.strokeStyle='rgba(255,208,0,.15)';CTX.lineWidth=12;CTX.strokeRect(o.x-hw,o.y-hh,o.w,o.h);}
+      CTX.restore();
+    }
+  });
+}
+function drawSrcs(){
+  const dt=S.slowMo?.25:1;
+  S.objs.filter(o=>o.type==='sound'||o.type==='light').forEach(src=>{
+    const sel=src.id===S.selId;
+    let r,g,b;
+    if(src.type==='light'){[r,g,b]=wlToRgb(src.wl);}
+    else{[r,g,b]=hexToRgb(src.color);}
+    const alive=src.enabled;
+    const pulse=alive?Math.sin(S.t*(src.type==='sound'?src.freq*.012:10))*.28+.72:.3;
+    CTX.save();
+    if(sel){
+      CTX.beginPath();CTX.arc(src.x,src.y,20,0,Math.PI*2);
+      CTX.strokeStyle=`rgba(${r},${g},${b},.35)`;CTX.lineWidth=1;
+      CTX.setLineDash([4,4]);CTX.stroke();CTX.setLineDash([]);
+    }
+    // Glow halo
+    const grd=CTX.createRadialGradient(src.x,src.y,0,src.x,src.y,18);
+    grd.addColorStop(0,`rgba(${r},${g},${b},${.28*pulse*S.glow})`);
+    grd.addColorStop(1,`rgba(${r},${g},${b},0)`);
+    CTX.fillStyle=grd;CTX.beginPath();CTX.arc(src.x,src.y,18,0,Math.PI*2);CTX.fill();
+    // Core
+    CTX.beginPath();CTX.arc(src.x,src.y,5.5,0,Math.PI*2);
+    CTX.fillStyle=`rgba(${r},${g},${b},${alive?.92:.3})`;CTX.fill();
+    CTX.strokeStyle='rgba(255,255,255,.55)';CTX.lineWidth=1.3;CTX.stroke();
+    // Light source: show beam direction indicator
+    if(src.type==='light'&&alive){
+      const ang=src.angle*Math.PI/180;
+      CTX.beginPath();CTX.moveTo(src.x,src.y);CTX.lineTo(src.x+Math.cos(ang)*14,src.y+Math.sin(ang)*14);
+      CTX.strokeStyle=`rgba(${r},${g},${b},.55)`;CTX.lineWidth=1.5;CTX.stroke();
+    }
+    CTX.restore();
+  });
+}
+
+/* ═══════════════════════════════════════════
+   WALL PREVIEW
+═══════════════════════════════════════════ */
+let wpX=0,wpY=0,wpActive=false;
+function drawWallPreview(){
+  if(!S.wallStart||!wpActive)return;
+  PCTX.clearRect(0,0,CW,CH);
+  PCTX.beginPath();PCTX.moveTo(S.wallStart.x,S.wallStart.y);PCTX.lineTo(wpX,wpY);
+  PCTX.strokeStyle='rgba(0,212,255,.55)';PCTX.lineWidth=1.8;PCTX.setLineDash([5,4]);PCTX.stroke();PCTX.setLineDash([]);
+}
+
+/* ═══════════════════════════════════════════
+   CANVAS INTERACTION
+═══════════════════════════════════════════ */
+function hitObj(x,y){
+  for(let i=S.objs.length-1;i>=0;i--){
+    const o=S.objs[i];
+    if(o.type==='sound'||o.type==='light'){if(Math.hypot(o.x-x,o.y-y)<16)return o}
+    else if(o.type==='wall'){
+      const dx=o.x2-o.x,dy=o.y2-o.y,len=Math.hypot(dx,dy);
+      if(len<1)continue;
+      const t=Math.max(0,Math.min(1,((x-o.x)*dx+(y-o.y)*dy)/(len*len)));
+      if(Math.hypot(o.x+t*dx-x,o.y+t*dy-y)<7)return o;
+    } else if(o.type==='prism'){if(Math.hypot(o.x-x,o.y-y)<46)return o}
+    else if(o.type==='obstacle'){const hw=o.w/2,hh=o.h/2;if(x>o.x-hw-6&&x<o.x+hw+6&&y>o.y-hh-6&&y<o.y+hh+6)return o}
+  }
+  return null;
+}
+function getXY(e){
+  const r=MC.getBoundingClientRect();
+  if(e.touches){return{x:e.touches[0].clientX-r.left,y:e.touches[0].clientY-r.top}}
+  return{x:e.clientX-r.left,y:e.clientY-r.top};
+}
+MC.addEventListener('contextmenu',e=>{
+  e.preventDefault();const{x,y}=getXY(e);const o=hitObj(x,y);if(o)delObj(o.id);
+});
+MC.addEventListener('pointerdown',e=>{
+  if(e.button&&e.button!==0)return;
+  const{x,y}=getXY(e);
+  if(S.tool==='select'){
+    const o=hitObj(x,y);
+    if(o){S.dragging=o;S.dragOff={x:x-o.x,y:y-o.y};selObj(o.id);Aud.resumeCtx();}
+    else selObj(null);
+  } else if(S.tool==='sound'){makeSound(x,y);setTool('select');}
+  else if(S.tool==='light'){makeLight(x,y);setTool('select');}
+  else if(S.tool==='wall'){S.wallStart={x,y};wpActive=true;}
+  else if(S.tool==='prism'){makePrism(x,y);setTool('select');}
+  else if(S.tool==='obstacle'){makeObstacle(x,y);setTool('select');}
+  else if(S.tool==='erase'){const o=hitObj(x,y);if(o)delObj(o.id);}
+});
+MC.addEventListener('pointermove',e=>{
+  const{x,y}=getXY(e);wpX=x;wpY=y;
+  if(S.dragging){
+    S.dragging.x=x-S.dragOff.x;S.dragging.y=y-S.dragOff.y;
+    if(S.dragging.type==='wall'){S.dragging.x2+=x-S.dragOff.x-S.dragging.x+S.dragOff.x;}
+  }
+});
+MC.addEventListener('pointerup',e=>{
+  if(S.dragging)S.dragging=null;
+  if(S.wallStart&&wpActive){
+    const{x,y}=getXY(e);
+    if(Math.hypot(x-S.wallStart.x,y-S.wallStart.y)>18)makeWall(S.wallStart.x,S.wallStart.y,x,y);
+    S.wallStart=null;wpActive=false;PCTX.clearRect(0,0,CW,CH);setTool('select');updateCounts();
+  }
+});
+// Touch scroll on panels
+document.getElementById('left-panel').addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+document.getElementById('right-panel').addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+
+/* ═══════════════════════════════════════════
+   DRAG WALL FIX
+═══════════════════════════════════════════ */
+const _pointerMove=MC.onpointermove;
+MC.addEventListener('pointermove',e=>{
+  if(!S.dragging||S.dragging.type!=='wall')return;
+  const{x,y}=getXY(e);
+  const ddx=x-S.dragOff.x-S.dragging.x,ddy=y-S.dragOff.y-S.dragging.y;
+  S.dragging.x=x-S.dragOff.x;S.dragging.y=y-S.dragOff.y;
+  S.dragging.x2+=ddx;S.dragging.y2+=ddy;
+});
+
+/* ═══════════════════════════════════════════
+   DATA PANEL
+═══════════════════════════════════════════ */
+function renderSelPanel(o){
+  const el=document.getElementById('dp-sel');
+  if(!o){el.innerHTML='<p class="no-sel">Click any source<br>to inspect</p>';clearPhysics();return;}
+  if(o.type==='sound'){
+    const med=MEDS[o.medium||S.medium];
+    const wl=(med.spd/Math.max(o.freq,1)).toFixed(3);
+    const T=(1000/Math.max(o.freq,1)).toFixed(2);
+    const[r,g,b]=hexToRgb(o.color);
+    el.innerHTML=`<div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.65rem">
+      <div style="width:9px;height:9px;border-radius:50%;background:${o.color};box-shadow:0 0 6px ${o.color}"></div>
+      <span class="sel-badge sb-s">SOUND SOURCE</span></div>
+    <div class="dr"><span class="dk">Frequency</span><span class="dv">${o.freq} Hz</span></div>
+    <div class="dr"><span class="dk">Amplitude</span><span class="dv">${o.amp.toFixed(2)}</span></div>
+    <div class="dr"><span class="dk">Wave Type</span><span class="dv">${o.wt}</span></div>
+    <div class="dr"><span class="dk">Phase</span><span class="dv">${o.phase}°</span></div>
+    <div class="dr"><span class="dk">Medium</span><span class="dv">${med.lbl}</span></div>
+    <div class="dr"><span class="dk">Wavelength</span><span class="dv g">${wl} m</span></div>
+    <div class="dr"><span class="dk">Period</span><span class="dv">${T} ms</span></div>
+    <div class="dr"><span class="dk">Speed</span><span class="dv">${med.spd} m/s</span></div>`;
+    updatePhysics(o.freq+'Hz',wl+'m',T+'ms',o.amp.toFixed(2),(o.amp*o.freq*.001).toFixed(3)+'J');
+    document.getElementById('phys-formula').innerHTML=`v = f × λ<br><span style="color:rgba(0,212,255,.4);font-size:.55rem">${med.spd} = ${o.freq} × ${wl}</span>`;
+  } else if(o.type==='light'){
+    const[r,g,b]=wlToRgb(o.wl);const col=`rgb(${r},${g},${b})`;
+    const freq=(3e8/(o.wl*1e-9)/1e12).toFixed(2);
+    const eV=(1240/o.wl).toFixed(3);
+    const n2=S.nidx;const sinT=Math.sin(o.angle*Math.PI/180)/n2;
+    const refA=Math.abs(sinT)<=1?Math.round(Math.asin(sinT)*180/Math.PI)+'°':'TIR';
+    el.innerHTML=`<div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.65rem">
+      <div style="width:9px;height:9px;border-radius:50%;background:${col};box-shadow:0 0 6px ${col}"></div>
+      <span class="sel-badge sb-l">LIGHT SOURCE</span></div>
+    <div style="height:11px;border-radius:3px;background:${col};margin-bottom:.65rem;box-shadow:0 0 8px rgba(${r},${g},${b},.4)"></div>
+    <div class="dr"><span class="dk">Wavelength</span><span class="dv p">${o.wl} nm</span></div>
+    <div class="dr"><span class="dk">Frequency</span><span class="dv p">${freq} THz</span></div>
+    <div class="dr"><span class="dk">Intensity</span><span class="dv p">${Math.round(o.intensity*100)}%</span></div>
+    <div class="dr"><span class="dk">Angle</span><span class="dv">${o.angle}°</span></div>
+    <div class="dr"><span class="dk">Photon Energy</span><span class="dv go">${eV} eV</span></div>
+    <div class="dr"><span class="dk">Refract (n=${n2})</span><span class="dv p">${refA}</span></div>`;
+    updatePhysics(freq+' THz',o.wl+' nm','~1.67 fs',o.intensity.toFixed(2),eV+' eV');
+    document.getElementById('phys-formula').innerHTML=`E = hf<br><span style="color:rgba(155,92,255,.4);font-size:.55rem">${eV} eV photon energy</span>`;
+    // spectrum
+    const pct=((o.wl-380)/400*100).toFixed(1);
+    document.getElementById('spec-cur').style.left=pct+'%';
+    setLbl('spec-center',o.wl+'nm');document.getElementById('spec-center').style.color=col;
+    setLbl('d-wl',o.wl+' nm');setLbl('d-tf',freq+' THz');setLbl('d-pe',eV+' eV');setLbl('d-ra',refA);
+  } else {
+    el.innerHTML=`<div><span class="sel-badge sb-s" style="text-transform:capitalize">${o.type}</span></div>`;
+  }
+}
+function clearPhysics(){setLbl('p-f','—');setLbl('p-wl','—');setLbl('p-T','—');setLbl('p-A','—');setLbl('p-E','—')}
+function updatePhysics(f,wl,T,A,E){setLbl('p-f',f);setLbl('p-wl',wl);setLbl('p-T',T);setLbl('p-A',A);setLbl('p-E',E)}
+function updateIfMeter(){
+  const srcs=S.objs.filter(o=>o.type==='sound'&&o.enabled);
+  const ifEl=document.getElementById('if-type'),fillEl=document.getElementById('if-fill'),lblEl=document.getElementById('if-lbl');
+  if(srcs.length<2){ifEl.textContent='—';fillEl.style.width='0%';lblEl.textContent='Add 2+ sound sources';return;}
+  const pd=((srcs[1]?.phase||0)-(srcs[0]?.phase||0)+720)%360;
+  const inPhase=pd<20||pd>340;const antiPhase=pd>160&&pd<200;
+  let pct=inPhase?90+Math.random()*7:antiPhase?88+Math.random()*8:25+Math.random()*45;
+  let col=inPhase?'var(--green)':antiPhase?'var(--red)':'var(--gold)';
+  let label=inPhase?'CONSTRUCTIVE':antiPhase?'DESTRUCTIVE':'PARTIAL';
+  ifEl.innerHTML=`<span style="font-family:'Space Mono',monospace;font-size:.62rem;letter-spacing:1px;color:${col}">${label}</span>`;
+  fillEl.style.width=pct+'%';fillEl.style.background=col;
+  lblEl.textContent=`${srcs.length} sources · ${label.toLowerCase()}`;lblEl.style.color=col;
+}
+
+/* ═══════════════════════════════════════════
+   OSCILLOSCOPE
+═══════════════════════════════════════════ */
+let scopeT=0;
+function drawScope(){
+  const W=SC.width,H=SC.height;
+  SCTX.clearRect(0,0,W,H);scopeT+=.06;
+  SCTX.strokeStyle='rgba(0,212,255,.06)';SCTX.lineWidth=.5;
+  SCTX.beginPath();SCTX.moveTo(0,H/2);SCTX.lineTo(W,H/2);SCTX.stroke();
+  SCTX.beginPath();SCTX.moveTo(0,H/4);SCTX.lineTo(W,H/4);SCTX.setLineDash([2,5]);SCTX.stroke();
+  SCTX.beginPath();SCTX.moveTo(0,3*H/4);SCTX.lineTo(W,3*H/4);SCTX.stroke();SCTX.setLineDash([]);
+  const srcs=S.objs.filter(o=>o.type==='sound'&&o.enabled);
+  if(!srcs.length){SCTX.font='8px Space Mono';SCTX.fillStyle='rgba(0,212,255,.18)';SCTX.textAlign='center';SCTX.fillText('NO SIGNAL',W/2,H/2+3);return;}
+  // individual waves faint
+  srcs.forEach(s=>{
+    const[r,g,b]=hexToRgb(s.color);
+    SCTX.beginPath();
+    for(let x=0;x<W;x+=2){
+      const phi=scopeT+x*s.freq*.0004+s.phase*Math.PI/180;
+      let y=waveSample(phi,s.wt)*s.amp;
+      if(x===0)SCTX.moveTo(x,H/2-y*H*.26);else SCTX.lineTo(x,H/2-y*H*.26);
+    }
+    SCTX.strokeStyle=`rgba(${r},${g},${b},.28)`;SCTX.lineWidth=1;SCTX.stroke();
+  });
+  // resultant
+  SCTX.beginPath();
+  for(let x=0;x<W;x+=2){
+    let sum=0;
+    srcs.forEach(s=>{const phi=scopeT+x*s.freq*.0004+s.phase*Math.PI/180;sum+=waveSample(phi,s.wt)*s.amp;});
+    if(x===0)SCTX.moveTo(x,H/2-sum*H*.22);else SCTX.lineTo(x,H/2-sum*H*.22);
+  }
+  SCTX.strokeStyle='rgba(0,212,255,.9)';SCTX.lineWidth=1.5;SCTX.stroke();
+}
+function waveSample(phi,wt){
+  if(wt==='sine')return Math.sin(phi);
+  if(wt==='square')return Math.sin(phi)>0?1:-1;
+  if(wt==='triangle'){const p=phi%(Math.PI*2);return(p<Math.PI?2*p/Math.PI-1:3-2*p/Math.PI);}
+  if(wt==='sawtooth'){const p=phi%(Math.PI*2);return 1-p/Math.PI;}
+  return Math.sin(phi);
+}
+
+/* ═══════════════════════════════════════════
+   AMBIENT VIGNETTE
+═══════════════════════════════════════════ */
+function drawVignette(){
+  const gx=CTX.createLinearGradient(0,0,0,CH);
+  gx.addColorStop(0,'rgba(0,212,255,.03)');gx.addColorStop(.5,'transparent');gx.addColorStop(1,'rgba(155,92,255,.03)');
+  CTX.fillStyle=gx;CTX.fillRect(0,0,CW,CH);
+}
+
+/* ═══════════════════════════════════════════
+   KEYBOARD SHORTCUTS
+═══════════════════════════════════════════ */
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  const k=e.key.toLowerCase();
+  if(k==='escape')setTool('select');
+  else if(k==='s')setTool('sound');
+  else if(k==='l')setTool('light');
+  else if(k==='w')setTool('wall');
+  else if(k==='p')setTool('prism');
+  else if(k==='e')setTool('erase');
+  else if(k==='delete'&&S.selId)delObj(S.selId);
+  else if(k==='c'&&(e.ctrlKey||e.metaKey)){e.preventDefault();clearLab();}
+});
+
+/* ═══════════════════════════════════════════
+   FPS COUNTER
+═══════════════════════════════════════════ */
+let fFrames=0,fLast=performance.now();
+function trackFPS(){
+  fFrames++;const now=performance.now();
+  if(now-fLast>1000){
+    S.fps=Math.round(fFrames/(now-fLast)*1000);fFrames=0;fLast=now;
+    setLbl('fps-lbl',S.fps+'fps');setLbl('h-fps',S.fps);
+  }
+}
+
+/* ═══════════════════════════════════════════
+   MAIN RENDER LOOP
+═══════════════════════════════════════════ */
+let prevT=0;
+function render(ts){
+  requestAnimationFrame(render);
+  const raw_dt=ts-prevT;prevT=ts;
+  const dt=Math.min(raw_dt,50);// cap delta
+  trackFPS();
+  S.t+=dt*.001*(S.slowMo?.22:1);
+  S.frame++;
+  // Clear
+  if(S.trails){CTX.fillStyle='rgba(2,5,9,.12)';CTX.fillRect(0,0,CW,CH);}
+  else{CTX.clearRect(0,0,CW,CH);CTX.fillStyle='rgba(2,5,9,1)';CTX.fillRect(0,0,CW,CH);}
+  // Draw layers
+  drawVignette();
+  drawGrid();
+  drawPts();
+  tickPulses();
+  drawSound();
+  drawLight();
+  drawObjs();
+  drawSrcs();
+  drawWallPreview();
+  // UI updates (every 5 frames)
+  if(S.frame%5===0){
+    drawScope();
+    updateIfMeter();
+    if(S.selId){const o=S.objs.find(o=>o.id===S.selId);if(o)renderSelPanel(o);}
+  }
+}
+
+/* ═══════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════ */
+checkLayout();
+resizeCanvas();
+setTool('select');
+spct(document.getElementById('sl-decay'));
+spct(document.getElementById('sl-damp'));
+spct(document.getElementById('sl-nidx'));
+spct(document.getElementById('sl-glow'));
+spct(document.getElementById('sl-wscale'));
+spct(document.getElementById('sl-ptcnt'));
+requestAnimationFrame(render);
+setTimeout(()=>toast('Lab ready — click canvas to place sources · S=Sound, L=Light, W=Wall',3500),400);
+</script>
+</body>
+</html>
